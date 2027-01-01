@@ -159,6 +159,14 @@ README = u"""{title} — Монгол хэлний багц
 Асуудал гарвал Peaklab-т хандана уу.
 """
 
+F65_NOTE = u"""
+
+F65 ГАР ХОЛБОГДОХГҮЙ БАЙСАН БОЛ:
+  Зарим шинэ F65 гарыг AULA-гийн драйвер таньдаггүй, "Төхөөрөмжөө холбоно уу"
+  гээд зогсдог. Энэ багц үүнийг засна.
+  Хуучин, шинэ F65 хоёулаа ажиллана. Эхлээд гараа кабелиар холбоорой.
+"""
+
 
 def write_readme(pack_dir, title):
     n = 4
@@ -169,6 +177,8 @@ def write_readme(pack_dir, title):
         if m:
             n = int(m.group(1))
     body = README.format(title=title, rule='=' * 40, n=n)
+    if os.path.basename(pack_dir) == 'AULA_F65_driver':
+        body += F65_NOTE
     path = os.path.join(pack_dir, 'ЗААВАР.txt')
     with io.open(path, 'w', encoding='utf-8-sig', newline='\r\n') as fh:
         fh.write(body)

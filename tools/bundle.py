@@ -70,6 +70,14 @@ README = u"""{title} — Монгол хэлтэй драйвер
 Асуудал гарвал Peaklab-т хандана уу.
 """
 
+F65_NOTE = u"""
+
+F65 ГАР ХОЛБОГДОХГҮЙ БАЙСАН БОЛ:
+  Зарим шинэ F65 гарыг AULA-гийн драйвер таньдаггүй, "Төхөөрөмжөө холбоно уу"
+  гээд зогсдог. Энэ багц үүнийг засна.
+  Хуучин, шинэ F65 хоёулаа ажиллана. Эхлээд гараа кабелиар холбоорой.
+"""
+
 # The launcher is a file (pack/launcher.bat): UTF-8, CRLF, no BOM. tools/qa/test_installers.ps1 checks it.
 BAT = io.open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pack', 'launcher.bat'),
               encoding='utf-8', newline='').read()
@@ -135,7 +143,8 @@ def main():
         with io.open(os.path.join(out, 'ЗААВАР.txt'), 'w',
                      encoding='utf-8-sig', newline='\r\n') as fh:
             fh.write(README.format(title=title, rule='=' * 42,
-                                   setup=setup_name, sha=digest))
+                                   setup=setup_name, sha=digest)
+                     + (F65_NOTE if model == 'AULA_F65_driver' else ''))
 
         zip_path = os.path.join(BUNDLE, '%s_mn_auto' % model)
         shutil.make_archive(zip_path, 'zip', out)

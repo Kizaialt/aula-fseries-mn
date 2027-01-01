@@ -3,6 +3,7 @@
 # Энэ скрипт драйверын файлыг ӨӨРЧЛӨХГҮЙ. Зөвхөн:
 #   1. app\Text\mn\text.xml  файлыг хуулна
 #   2. app\Cfg.ini дотор  Lang<N>=Монгол,mn  мөр нэмнэ
+#   3. F65 бол шинэ гарыг таних  app\Dev\kb\F65N  хавтас нэмнэ
 # Драйверын OemDrv.exe хэвээрээ, AULA-гийн жинхэнэ файл байна.
 #
 # Ажиллуулах:  install-mn.bat  дээр хоёр товшино уу (администратор эрх асууна)
@@ -82,6 +83,35 @@ function Ask-DriverFolder([string]$ExeName) {
 }
 #endregion peaklab-common
 
+#region peaklab-f65  (identical in install-auto.ps1 and install-mn.ps1; tools/qa checks it)
+# Some newer F65 boards (first seen: serial ...GA2410..., 2026-10) report the model signature 3,0,0,0,2,15.
+# AULA's public F65 driver (2024-07-09) only lists 3,0,0,0,1,AA, so on those boards it says
+# "Please connect your device". The driver reads every Dev\kb\<folder>\KB.ini - AULA's own F75
+# driver ships three that way - so a second profile makes it accept both boards. Nothing of
+# AULA's is changed: the profile is a copy of the customer's own files with that one line different.
+function Add-F65NewBoard([string]$App) {
+    $kb = Join-Path $App 'Dev\kb'
+    $ini = Join-Path $kb 'KB.ini'
+    if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) { return $false }
+    $latin = [Text.Encoding]::GetEncoding(28591)      # one byte = one character, so nothing else can change
+    $text = $latin.GetString([IO.File]::ReadAllBytes($ini))
+    if ($text -notmatch '(?m)^Psd=3,0,0,0,1,AA\r?$') { return $false }      # not the F65, or a newer driver
+    foreach ($p in @(Get-ChildItem -LiteralPath $kb -Filter 'KB.ini' -File -Recurse)) {
+        if ($latin.GetString([IO.File]::ReadAllBytes($p.FullName)) -match '(?m)^Psd=3,0,0,0,2,15\r?$') { return $false }
+    }
+    $dst = Join-Path $kb 'F65N'
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    foreach ($i in @(Get-ChildItem -LiteralPath $kb)) {
+        if ($i.Name -eq 'KB.ini' -or ($i.PSIsContainer -and ($i.Name -eq 'F65N' -or (Test-Path -LiteralPath (Join-Path $i.FullName 'KB.ini'))))) { continue }
+        Copy-Item -LiteralPath $i.FullName -Destination $dst -Recurse -Force
+    }
+    # KB.ini goes last: a half-made folder without it is ignored by the driver and finished by the next run
+    $new = [regex]::Replace($text, '(?m)^Psd=3,0,0,0,1,AA(?=\r?$)', 'Psd=3,0,0,0,2,15', 'IgnoreCase')
+    [IO.File]::WriteAllBytes((Join-Path $dst 'KB.ini'), $latin.GetBytes($new))
+    return $true
+}
+#endregion peaklab-f65
+
 function Say($msg, $color = 'White') { Write-Host $msg -ForegroundColor $color }
 
 Say ''
@@ -159,6 +189,9 @@ foreach ($drv in $found) {
         [IO.File]::WriteAllText($cfg, ($new -join "`r`n"), [Text.Encoding]::Unicode)
         Say "   + Cfg.ini: $entry  (нөөц: Cfg.ini.bak)" Gray
     }
+    # --- F65: зарим шинэ гарыг бас таньдаг болгох ---
+    if (Add-F65NewBoard $app) { Say '   + Шинэ F65 гарыг таньдаг болгов (Dev\kb\F65N)' Gray }
+
     $patched++
 }
 
